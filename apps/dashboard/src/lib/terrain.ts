@@ -135,7 +135,7 @@ export class IslandTerrain {
     }
 
     if (h > 0.1) {
-      const rockiness = clamp((slope - 0.8) / 0.5, 0, 1) * 0.9 + clamp((h - hs * 0.8) / (hs * 0.2), 0, 1) * 0.4;
+      const rockiness = clamp((slope - 0.48) / 0.55, 0, 1) * 0.88 + clamp((h - hs * 0.8) / (hs * 0.2), 0, 1) * 0.4;
       if (rockiness > 0) c = mixRgb(c, hexToRgb(p.rock), clamp(rockiness, 0, 1));
     }
 

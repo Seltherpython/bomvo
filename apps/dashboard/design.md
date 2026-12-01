@@ -9,10 +9,10 @@ Each coding session is a small, living island: a readable pencil-and-colour-wash
 From the outside in, an island consists of:
 
 1. **Coast and shallow shelf:** an irregular sandy edge transitions into submerged terrain. The height field bends to meet the globe's curved water surface.
-2. **Land and hills:** seeded terrain forms gently varied elevations, flatter areas for the settlement and steeper rocky patches. Colours change by height and slope.
+2. **Land and hills:** seeded terrain forms gently varied elevations, flatter areas for the settlement and steeper warm-brown rocky edges. Colours change by height and slope.
 3. **Circulation:** light-coloured ring and spine paths follow buildable terrain, with a central plaza where space permits. A dock and lamps may be placed where the layout allows.
 4. **Pond:** where the terrain and available space allow it, a small moss-green pond adds a decorative feature without implying task activity.
-5. **Task buildings:** small tasks use cottage-sized buildings; large tasks use taller office-style forms. Buildings have distinct roofs, warm windows, foundations and trim, and stand aligned with the local terrain normal.
+5. **Task buildings:** small tasks use cottage-sized buildings; large tasks use taller office-style forms. Buildings have terracotta pitched roofs with close-up pencil-like tile strokes, warm windows, foundations and dark trim, and stand aligned with the local terrain normal.
 6. **Vegetation and details:** trees, bushes, rocks and flowers are distributed around the settlement, with subtle palette variation and density controlled by the biome and settings. Trees and other repeated details are instanced.
 7. **Identification and interaction:** a subtle project-coloured ring surrounds the island, and an optional label identifies its project and session. Clicking an island focuses it; clicking a building opens the corresponding task inspector. On focus, the island gently swells vertically without lifting its square terrain mesh out of the water.
 

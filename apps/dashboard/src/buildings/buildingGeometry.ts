@@ -96,7 +96,24 @@ function gableDetails(parts: THREE.BufferGeometry[], width: number, length: numb
   const local = (lx: number, lz: number): [number, number] => [x + lx * Math.cos(turn) + lz * Math.sin(turn), z - lx * Math.sin(turn) + lz * Math.cos(turn)];
   const ridge = local(0, 0);
   parts.push(box(length + 0.04, 0.045, 0.06, '#663c32', { position: [ridge[0], y + top + 0.02, ridge[1]], rotation: [0, turn, 0] }));
+  // Narrow dark strokes run down the roof pitch, like the individual tiles
+  // in the illustrated village. They remain part of the close-up detail LOD.
+  const rise = top - edge;
+  const run = width * 0.5;
+  const slopeLength = Math.hypot(run, rise);
+  const pitch = Math.atan2(rise, run);
+  const strokes = Math.max(3, Math.round(length / 0.19));
   for (const side of [-1, 1]) {
+    for (let i = 1; i < strokes; i++) {
+      const lx = -length / 2 + length * i / strokes;
+      const stroke = box(0.018, 0.018, slopeLength, '#633d2d', {
+        position: [lx, y + (top + edge) / 2 + 0.015, side * run / 2],
+        rotation: [side * pitch, 0, 0],
+      });
+      stroke.rotateY(turn);
+      stroke.translate(x, 0, z);
+      parts.push(stroke);
+    }
     for (const fraction of [0.32, 0.64, 0.9]) {
       const offset = side * width * 0.5 * fraction;
       const [px, pz] = local(0, offset);
