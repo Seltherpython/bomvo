@@ -1,41 +1,137 @@
-# Island design
+# Bomvo dashboard — design and model guide
 
-## Purpose and theme
+This document describes the dashboard in `apps/dashboard`: its interface, the procedural 3D world, the intended island art direction, and the limits of the current implementation. It is a design guide, not a backend specification. See [INTEGRATION.md](./INTEGRATION.md) for the live-provider boundary and [README.md](./README.md) for running the app.
 
-Each coding session is a small, living island: a readable pencil-and-colour-wash miniature settlement rather than a literal map of a repository. A task becomes a building, so the island grows into a visual record of work. The art direction is warm, playful and low-poly, with roughly oval coastlines, muted olive faceted grass, evergreen trees, sand-coloured paths and cream-and-terracotta workshop architecture. Subtle model-anchored grain and crosshatching sit on the terrain, paths and buildings; close buildings have warm brown ink edges. Each island has a distinct biome and project-coloured halo while belonging to the same visual world.
+## 1. Product idea
 
-## Structure
+Bomvo turns reported coding activity into a navigable miniature world. A **project** groups work, a **session** becomes an island, and each **task** can become a building on that island. The globe is an overview and navigation device; panels and inspectors provide the precise information that the illustration cannot. The image should invite exploration without suggesting that decorative elements are evidence of activity.
 
-From the outside in, an island consists of:
+Design priorities:
 
-1. **Coast and shallow shelf:** a faceted moss-green local shelf follows an irregular oval shore. The height field bends to meet the globe's curved water surface.
-2. **Land and hills:** seeded terrain forms a mostly level village tabletop and steeper warm-brown rocky edges. Colours change by height and slope.
-3. **Circulation:** light-coloured ring and spine paths follow buildable terrain, with a central plaza where space permits. A dock and lamps may be placed where the layout allows.
-4. **Pond:** where the terrain and available space allow it, a small moss-green pond with a short plank jetty adds a decorative feature without implying task activity.
-5. **Task buildings:** small tasks use cottage-sized buildings; large tasks use taller office-style forms. Buildings have terracotta pitched roofs with close-up pencil-like tile strokes, warm windows, foundations and dark trim, and stand aligned with the local terrain normal.
-6. **Vegetation and details:** trees, bushes, rocks and flowers are distributed around the settlement, with subtle palette variation and density controlled by the biome and settings. Trees and other repeated details are instanced; selected vegetation and rock creases receive dark contour lines.
-7. **Identification and interaction:** a subtle project-coloured ring surrounds the island, and an optional label identifies its project and session. Clicking an island focuses it; clicking a building opens the corresponding task inspector. On focus, the island gently swells vertically without lifting its square terrain mesh out of the water.
+1. **Read the work first:** a session, its tasks, and their statuses should be understandable without decoding a scene.
+2. **Explore without losing context:** move smoothly between the globe, an island, a building, and its inspector.
+3. **Be truthful:** display reported data and explicitly label demo data. Never imply a mock agent is connected or invent events, files, commands, or task progress.
+4. **Keep the miniature legible:** cream-and-terracotta architecture is the focal point; olive land and dark stone support it, and small details come last.
+5. **Offer alternatives to the canvas:** navigation, lists, labels, keyboard controls, and inspectors make the same information available outside 3D picking.
 
-## Biomes and colour
+## 2. Interface and visual hierarchy
 
-The session's stable seed chooses one of six palettes: **meadow, autumn, pine, tropical, sakura or tundra**. Each has subtle variations within the same olive, warm stone, cream and terracotta family. Conifers dominate; foliage and stone tones vary between sessions. Project colours identify islands without replacing the task-status cues.
+The dashboard is an application shell around a large 3D viewport, not a marketing landing page.
 
-## Data-driven form
+- **Primary sidebar:** Bomvo identity and navigation to Universe, Sessions, Projects, Activity, and Settings. It can collapse; it starts collapsed on narrow screens.
+- **Universe viewport:** the central water globe and its session islands. The chrome overlays the scene without replacing the viewport.
+- **Top bar:** focus breadcrumbs, connection state, and a way back to the universe. The connection badge explicitly says **Demo mode — mock data** in demo mode.
+- **HUD and status bar:** concise scene controls, legend, and status information.
+- **Panels and inspector:** lists, activity, settings, and details for the selected session or task. These are the authoritative text views for the data represented in the scene.
+- **Overlays and fallbacks:** loading, empty, connection, and error states communicate what is happening; the 3D scene has an error boundary.
 
-The island seed derives from project and session IDs; equivalent inputs produce the same terrain and layout rather than re-randomising on each render. Radius is bounded from 3 to 18 world units. Baseline file inventory, reported created and deleted files, and task count contribute to land size; modified files represent activity but do not expand land. When no baseline inventory is reported it is treated as unknown, not invented. File events affect the island only when provided by the active data source.
+### Interface tokens
 
-Buildings represent task size and status: planned tasks have a blue tint and floating hologram marker, working tasks show a small timber workbench and activity, completed tasks have a pennant and steady glow, and failed tasks have darker treatment and smoke. Details and inspection text come from reported data; visual decoration does not imply unreported file changes or commands.
+The UI has dark/dusk and light/day themes, plus a system preference. Tokens are defined in `src/styles/index.css`. Elevated translucent panels, subtle borders, rounded controls, and restrained shadows distinguish interactive chrome from the illustrated world. The font stack starts with Inter or system sans-serif; monospaced fallbacks are used for technical information. The actual theme colors are separate from the island palette: the island-only pencil-and-wash direction must not recolor the global water, sky, or clouds.
 
-## Implementation notes
+Task state is expressed with text and shape as well as color: planned blue, working amber, completed green, and failed red. Project accents identify projects and island halos; they are not task-status colors. Text and semantic controls must remain useful even when color, animation, or WebGL is unavailable.
 
-- `src/lib/island.ts` derives the seeded island specification; `src/lib/terrain.ts` creates the curved height field and faceted terrain.
-- `src/lib/layout.ts` places roads, buildings and scatter objects; `src/worlds/useIslands.ts` caches the generated island data.
-- `src/worlds/Planet.tsx`, `Vegetation.tsx` and `Props.tsx` assemble the terrain, details and interaction; `src/buildings/` supplies task geometry and status effects.
-- Expensive terrain and layout data are memoised, repeated vegetation uses instancing, and the island uses a simpler hidden picking mesh rather than raycasting its full terrain on every pointer move.
-- Close buildings gain additional window framing, sills and rooftop detailing only when in the camera frustum and not hidden behind the globe. Those extra geometries are discarded when no longer needed, including in low-quality mode.
+## 3. Globe and navigation
 
-The generated concept references at `public/reference/island.png`, `vegetation.png` and `building.png` document the direction. They are references, not textures or literal models; the islands are built from procedural geometry.
+The overview is a large draggable **water globe**, with islands positioned on different parts of its surface. Cloud coverage is translucent, and the scene has its own sky, ocean, lighting, and atmosphere. These global elements are deliberately distinct from the island-only illustrated treatment.
 
-## Globe adaptation
+- Drag to rotate the globe; scroll or pinch to zoom. Gesture filtering distinguishes a deliberate click from a drag or pinch.
+- Select an island to rotate it toward the viewer and move the camera closer. The island swells vertically while its shoreline stays anchored; selecting a building focuses that task and opens its inspector.
+- Visible labels and the Sessions list offer non-canvas selection. Labels on the hidden side of the globe must not intercept input.
+- Breadcrumbs and the Universe button restore context. `U` returns to the overview, `F` refocuses, `[` and `]` cycle sessions, and `S`, `P`, `A`, and `,` open their respective panels. `?` opens the shortcut guide and Escape dismisses or backs out of the current view.
+- Respect reduced-motion settings; camera smoothing, ambient motion, labels, shadows, quality, and vegetation density are configurable.
 
-The island sits on the existing water globe: its shoreline and shelf conform to the sphere. The requested floating bedrock underside is not visible in this layout, because a detached floating island would conflict with the draggable globe and expose the underlying terrain edge. The ocean, clouds and global lighting remain unchanged. The task count comes from real session data; the illustration's seven-building village is a style reference, not a fixed or fabricated task count.
+The globe placement and island geometry are seeded and stable for equivalent input. Camera and interaction behavior must not make the first click target a different island or let an orbit gesture accidentally navigate.
+
+## 4. Island art direction
+
+### Reference and visual order
+
+The target is a **miniature pencil illustration filled with muted color washes**: a tabletop village with simple low-poly silhouettes, visible polygon faces, and crafted architectural details. The reference depicts a wider-than-deep irregular oval of olive grass, cream cottages with terracotta roofs, dark conifers, a taller field station, a green pond, and a warm rocky base. The village should read first, the rocky terrain second, and details last.
+
+The reference's seven buildings—one landmark and six cottages—describe composition and proportion, **not a fixed data requirement**. Actual sessions may have different task counts. A small task uses a cottage-sized model; a large task uses a taller field-station model. A model's decorations must not be interpreted as extra tasks.
+
+### Terrain and shoreline
+
+- A seeded height field forms a broadly oval, irregular island with a mostly level settlement surface, olive faceted land, and steeper warm-brown edges. Paths and placements sample the same terrain height.
+- A local, translucent moss-green coastal shelf follows the coastline and bends to the globe. It is separate from the global ocean; it uses the island wash rather than changing the ocean shader.
+- Rocks, vegetation, and small color variations break up the terrain. The island is bounded and generated deterministically rather than re-randomized on every render.
+- **Current constraint:** islands sit on the globe. They do not currently have the reference's visible suspended, tapered bedrock underside or a fully detached floating-island silhouette. The rocky shoreline is an adaptation, not a claim of a complete floating base.
+
+### Village architecture
+
+Buildings use simplified, readable masses with warm cream walls, dark timber frames, stone-colored foundations, terracotta pitched roofs, doors, and amber panes. Small variants differ in footprint and height. The taller field station has stacked windows, an entrance canopy on posts, and a small roof lantern. Close, visible buildings add mullions, projecting sills, and roof seams; these details are removed again when the building is distant or out of view.
+
+Dark-brown pencil contours trace selected longer building creases at normal and close views, with a small deterministic bend in each stroke. Short edges and coplanar splits are filtered rather than rendering a full wireframe. Selected tree and rock creases also have contour lines. Building hatching and grain are anchored to model coordinates.
+
+### Paths, planting, and water
+
+- Sand-colored ring and spine paths follow the terrain; a plaza, dock, and lamps may appear when the layout permits.
+- Stacked angular conifers dominate the tree mix. Seeded variations in scale and muted greens keep planting from looking identical. Bushes, stones, and flowers fill suitable open areas without representing reported work.
+- A moss-green pond is placed only where a suitable clear area exists. It has a dark rim and a small plank jetty. The reference's more elaborate ripples, boardwalk posts, and fieldstone terrace are **direction**, not features guaranteed by the current model.
+- The island's local green coastal shelf is faceted and washed; the global globe remains the existing blue/teal water.
+
+### Island palette
+
+Representative base colors; lighting, status, and biome variation affect the displayed result.
+
+| Element | Representative colors | Role |
+| --- | --- | --- |
+| Grass | `#6F7645`, `#737A45`, `#7A7F48` | Muted olive terrain |
+| Bedrock and rocks | `#51493B`, `#645C48`, `#746850` | Warm stone and faceted edges |
+| Paths and masonry | `#B5A77A`, `#A39778` | Sandy paths and foundations |
+| Walls | `#D9C79F`, `#D7C5A1` | Warm cream architecture |
+| Roofs | `#A4603D`, `#986045`, `#BD7951` | Terracotta and copper-brown roofs |
+| Timber and frames | `#514539`, `#594B37`, `#9C7C57` | Dark frames and warmer wood |
+| Window panes | `#E7AD5E` | Warm amber contrast |
+| Foliage | `#394D2A`, `#526436`, `#657443` | Evergreen and olive vegetation |
+| Pond and shelf | `#394E34`, `#50664B` | Moss-green local water |
+| Pencil | `#30261B` | Selected warm dark contours |
+
+The six named biomes—meadow, autumn, pine, tropical, sakura, and tundra—share this restrained family while varying foliage and ground tones. Conifers dominate even where biome names suggest other climates.
+
+### Surface finish and lighting
+
+The geometry remains low-poly and faceted rather than smoothed into a painted image. `src/scenes/islandWash.ts` adds model-coordinate grain, mottled wash, diagonal hatch, and stronger crosshatching on more vertical faces. The marks rotate with the model. The wash is applied to island terrain, buildings, paths, vegetation, rocks, and the local shelf; it is not a global post-processing effect. The pond and its jetty use separate simple materials.
+
+Warm directional light and softer fill are intended to keep cream walls, roof planes, and shaded sides legible. The illustration is a reference for an elevated three-quarter view; in the interactive app the actual camera angle changes with globe navigation. Status indicators remain intentionally distinguishable, so the current scene can include blue planned markers, amber beacons, colored selection accents, and smoke even though the art reference avoids neon.
+
+## 5. Data and status mapping
+
+| Data | Visual representation | Important qualification |
+| --- | --- | --- |
+| Project | Grouping, project accent and island halo | Project color is identity, not task status. |
+| Session | One seeded island on the globe | Placement is stable for the same session within the current layout. |
+| Inventory and file changes | Contribution to island radius | Reported created files grow land; deleted files reduce it; modified files do not expand it. Unknown inventory stays unknown. |
+| Small / large task | Cottage / taller field station | The layout attempts to place tasks within available space; it does not fabricate a fixed village size. |
+| Planned | Opaque blue-tinted building and floating marker | Remains visibly solid rather than disappearing into terrain. |
+| Working | Timber workbench, window activity, small beacon | An activity cue, not proof of unreported operations. |
+| Completed | Pennant and warm window glow | The inspector supplies the actual completion information. |
+| Failed | Darker treatment, beacon and smoke | Errors come from provider data, not the visual effect. |
+
+Island radius is bounded to 3–18 world units. The seed derives from project and session IDs; task identity, size, and ordering affect layout. Equivalent inputs produce the same island, and status changes do not intentionally re-roll its terrain. Dense sessions may not fit every task building; panels remain the source of truth for the complete task list.
+
+Demo mode starts with mock data and is labeled accordingly. Live mode is a separate provider configured by the integrator; it must not silently fall back to mocks. No backend connection is implied by the visual scene.
+
+## 6. Accessibility and performance
+
+- Semantic buttons, labels, focus-visible styling, a skip link, keyboard shortcuts, and text lists complement canvas interaction. The 3D scene is not the only path to session and task data.
+- Motion preferences can reduce or disable camera transitions and ambient effects. Visual status colors are paired with labels or other cues.
+- The 3D stack is lazy-loaded, expensive island data is cached, repeated vegetation is instanced, and a simpler invisible terrain mesh handles island picking.
+- Building detail is created only when close and visible, with distance hysteresis and checks for camera-frustum and globe occlusion; it is disposed when no longer needed. Baseline pencil contours remain on buildings at normal detail.
+- Manually created geometries and materials are disposed on replacement or unmount. Quality and density settings allow the scene to be scaled down.
+
+## 7. Implementation map
+
+| Area | Source |
+| --- | --- |
+| Shell, navigation, overlays | `src/App.tsx`, `src/components/layout/`, `src/panels/` |
+| UI tokens | `src/styles/index.css` |
+| Globe, sky, ocean, clouds, camera and lighting | `src/scenes/` |
+| Seed, biome, terrain, roads, placements | `src/lib/island.ts`, `palette.ts`, `terrain.ts`, `layout.ts`, `geo.ts` |
+| Island assembly, shelf, pond, vegetation, caching | `src/worlds/` |
+| Task geometry, outlines, LOD, status | `src/buildings/` |
+| Data contracts and provider separation | `src/types/`, `src/providers/`, `INTEGRATION.md` |
+| Concept references | `public/reference/` — references, not runtime textures or literal models |
+
+The example illustration is the visual target, not a pre-rendered texture or a promise that every feature of the floating-island reference is currently present. When changing the design, preserve the distinction between artistic direction, implemented behavior, and reported data.
