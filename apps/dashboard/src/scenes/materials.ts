@@ -66,13 +66,14 @@ export function withAmbientMaterial<T extends THREE.Material>(material: T, verte
 export function createSharedMaterials() {
   return {
     terrain: withIslandWash(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 })),
-    building: withIslandWash(new THREE.MeshToonMaterial({ vertexColors: true, color: '#fff5e5' })),
-    buildingInk: new THREE.LineBasicMaterial({ color: '#30261b', transparent: true, opacity: 0.38, depthWrite: false }),
+    building: withIslandWash(new THREE.MeshToonMaterial({ vertexColors: true, color: '#fff5e5', polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })),
+    buildingInk: new THREE.LineBasicMaterial({ color: '#30261b', transparent: true, opacity: 0.78, depthWrite: false }),
     planned: withIslandWash(new THREE.MeshToonMaterial({
       vertexColors: true,
       // Planned buildings must remain visible against terrain and water.
       // Their blue marker and tint, rather than transparency, signal status.
       color: '#b9d9f5',
+      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
     })),
     road: withIslandWash(new THREE.MeshStandardMaterial({
       vertexColors: true,

@@ -13,6 +13,7 @@ import { uiActions } from '@/stores/useUiStore';
 import type { SharedMaterials } from '@/scenes/materials';
 import { buildBuildingGeometry, type BuildingGeometry } from './buildingGeometry';
 import { BuildingDetailVisibility } from './buildingDetail';
+import { buildPencilOutline } from './pencilOutline';
 import { Beacon, Hologram, Smoke, WindowGlow } from './StatusEffects';
 
 export interface BuildingProps {
@@ -46,9 +47,6 @@ export const Building = memo(function Building({
   const selected = useFocusStore((s) => s.focus.kind === 'task' && s.focus.taskId === placement.taskId);
   const inner = useRef<THREE.Group>(null);
   const solid = useRef<THREE.Mesh>(null);
-  const ink = useRef<THREE.LineSegments>(null);
-  const inkGeometry = useRef<THREE.EdgesGeometry | null>(null);
-  const emptyInk = useMemo(() => new THREE.BufferGeometry(), []);
   const detailGeometry = useRef<BuildingGeometry | null>(null);
   const visibility = useMemo(() => new BuildingDetailVisibility(), []);
   const bounds = useMemo(() => new THREE.Sphere(), []);
@@ -75,23 +73,19 @@ export const Building = memo(function Building({
     [task?.size, task?.status, placement.variant, placement.taskId, palette, accentColor],
   );
 
+  const outline = useMemo(() => buildPencilOutline(geometry.solid), [geometry]);
+
   useEffect(
     () => () => {
-      if (ink.current) {
-        ink.current.visible = false;
-        ink.current.geometry = emptyInk;
-      }
-      inkGeometry.current?.dispose();
-      inkGeometry.current = null;
+      outline.dispose();
       detailGeometry.current?.solid.dispose();
       detailGeometry.current?.glow?.dispose();
       detailGeometry.current = null;
       geometry.solid.dispose();
       geometry.glow?.dispose();
     },
-    [geometry, emptyInk],
+    [geometry, outline],
   );
-  useEffect(() => () => emptyInk.dispose(), [emptyInk]);
 
   // Never leave the pointer cursor stuck if the building vanishes while hovered.
   useEffect(
@@ -120,22 +114,10 @@ export const Building = memo(function Building({
         detailed.glow = null;
         detailGeometry.current = detailed;
         target.geometry = detailed.solid;
-        // Outlines use the simpler silhouette, not every tiny decorative edge.
-        if (ink.current) {
-          inkGeometry.current = new THREE.EdgesGeometry(geometry.solid, 50);
-          ink.current.geometry = inkGeometry.current;
-          ink.current.visible = true;
-        }
       } else if (!showDetail && detailGeometry.current) {
         target.geometry = geometry.solid;
         detailGeometry.current.solid.dispose();
         detailGeometry.current = null;
-        if (ink.current) {
-          ink.current.visible = false;
-          ink.current.geometry = emptyInk;
-        }
-        inkGeometry.current?.dispose();
-        inkGeometry.current = null;
       }
     }
     const target = hovered ? 1.07 : 1;
@@ -174,7 +156,7 @@ export const Building = memo(function Building({
           castShadow={status !== 'planned'}
           receiveShadow
         />
-        <lineSegments ref={ink} geometry={emptyInk} material={materials.buildingInk} visible={false} raycast={NO_RAYCAST} renderOrder={2} />
+        <lineSegments geometry={outline} material={materials.buildingInk} raycast={NO_RAYCAST} renderOrder={2} />
         {geometry.glow && (
           <WindowGlow
             geometry={geometry.glow}

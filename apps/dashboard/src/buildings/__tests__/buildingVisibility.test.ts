@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createSharedMaterials } from '@/scenes/materials';
 import { buildBuildingGeometry } from '../buildingGeometry';
+import { buildPencilOutline } from '../pencilOutline';
 import { BIOME_PALETTES } from '@/lib/palette';
 
 describe('building presentation', () => {
@@ -20,4 +21,14 @@ describe('building presentation', () => {
     expect(detailed.solid.attributes.position!.count).toBeGreaterThan(base.solid.attributes.position!.count);
     base.solid.dispose(); base.glow?.dispose(); detailed.solid.dispose(); detailed.glow?.dispose();
   });
+  it('builds deterministic pencil contours from the base building silhouette', () => {
+    const building = buildBuildingGeometry({ size: 'small', variant: 0, palette: BIOME_PALETTES.meadow, projectColor: '#339988', status: 'working' }, 1234);
+    const a = buildPencilOutline(building.solid);
+    const b = buildPencilOutline(building.solid);
+    expect(a.attributes.position!.count).toBeGreaterThan(0);
+    expect(a.attributes.position!.count % 4).toBe(0);
+    expect(Array.from(a.attributes.position!.array)).toEqual(Array.from(b.attributes.position!.array));
+    a.dispose(); b.dispose(); building.solid.dispose(); building.glow?.dispose();
+  });
+
 });
