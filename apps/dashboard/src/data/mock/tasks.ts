@@ -1,0 +1,716 @@
+import type { ActivityType, FileChangeKind, TaskSize, TaskStatus, ToolActivityKind } from '@/types/domain';
+
+/**
+ * Compact, hand-written descriptions of every mock task. `build.ts` expands
+ * them into tasks, file changes, tool activity and a sequence-numbered event
+ * log. Times are minutes relative to the start of the task.
+ */
+export type StepSpec =
+  | { t: number; type: 'progress'; message: string; progress?: number }
+  | {
+      t: number;
+      type: 'file';
+      kind: FileChangeKind;
+      path: string;
+      insertions?: number;
+      deletions?: number;
+    }
+  | { t: number; type: 'tool'; kind: ToolActivityKind; label: string; detail?: string; exitCode?: number }
+  | { t: number; type: 'error'; message: string; detail?: string };
+
+export interface TaskSpec {
+  id: string;
+  sessionId: string;
+  title: string;
+  description: string;
+  size: TaskSize;
+  status: TaskStatus;
+  /** Minutes after the session started. */
+  startMin: number;
+  /** Minutes the task took (completed / failed). */
+  durationMin?: number;
+  summary?: string;
+  steps?: StepSpec[];
+}
+
+const SESSION_IDS = {
+  dashboard: 'ses-bomvo-dashboard',
+  mcp: 'ses-bomvo-mcp',
+  webhooks: 'ses-lumen-webhooks',
+  flaky: 'ses-lumen-flaky',
+  sync: 'ses-fieldnotes-sync',
+  vpc: 'ses-atlas-vpc',
+  cache: 'ses-pixelforge-cache',
+  orbit: 'ses-orbit-scaffold',
+} as const;
+
+export const TASK_SPECS: TaskSpec[] = [
+  // ---------------------------------------------------------------- dashboard
+  {
+    id: 'tsk-terrain',
+    sessionId: SESSION_IDS.dashboard,
+    title: 'Generate procedural island terrain from session data',
+    description:
+      'Each session becomes an island whose shape is derived deterministically from the project inventory and the files the agent touched.',
+    size: 'large',
+    status: 'completed',
+    startMin: 0,
+    durationMin: 32,
+    summary:
+      'Islands are generated from a seeded height field: irregular coastline, a shelf that drops into the sea and per-face vertex colours for the low-poly look. Land grows with the reported inventory and created files, shrinks a little with deletions, and the same data always yields the same island.',
+    steps: [
+      { t: 0.5, type: 'tool', kind: 'command', label: 'npm install three @react-three/fiber @react-three/drei', exitCode: 0 },
+      { t: 2, type: 'file', kind: 'created', path: 'apps/dashboard/src/lib/random.ts', insertions: 120 },
+      { t: 3, type: 'file', kind: 'created', path: 'apps/dashboard/src/lib/noise.ts', insertions: 180 },
+      { t: 6, type: 'progress', message: 'Island radius now derives from inventory + created files', progress: 0.3 },
+      { t: 9, type: 'file', kind: 'created', path: 'apps/dashboard/src/lib/terrain.ts', insertions: 240 },
+      { t: 12, type: 'file', kind: 'modified', path: 'apps/dashboard/package.json', insertions: 38, deletions: 2 },
+      { t: 15, type: 'tool', kind: 'test', label: 'npx vitest run src/lib/terrain.test.ts', detail: '7 passed', exitCode: 0 },
+      { t: 18, type: 'file', kind: 'modified', path: 'apps/dashboard/src/lib/terrain.ts', insertions: 64, deletions: 18 },
+      { t: 22, type: 'progress', message: 'Flat-shaded vertex colours per face', progress: 0.7 },
+      { t: 27, type: 'file', kind: 'created', path: 'apps/dashboard/src/lib/terrain.test.ts', insertions: 96 },
+      { t: 30, type: 'progress', message: 'Determinism verified: same seed → same heights', progress: 0.95 },
+    ],
+  },
+  {
+    id: 'tsk-stores',
+    sessionId: SESSION_IDS.dashboard,
+    title: 'Zustand stores for focus & selection',
+    description: 'Small stores for camera focus, selection and persisted settings.',
+    size: 'small',
+    status: 'completed',
+    startMin: 38,
+    durationMin: 22,
+    summary:
+      'Three small stores: data (fed by the provider), focus (camera and selection) and persisted settings. Selectors are atomic so hovering a building never re-renders the panels.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'apps/dashboard/src/stores/useFocusStore.ts', insertions: 88 },
+      { t: 5, type: 'file', kind: 'created', path: 'apps/dashboard/src/stores/useSettingsStore.ts', insertions: 120 },
+      { t: 9, type: 'tool', kind: 'read', label: 'node_modules/zustand/esm/index.mjs' },
+      { t: 14, type: 'progress', message: 'Settings persist under bomvo.dashboard.settings.v1', progress: 0.6 },
+      { t: 18, type: 'file', kind: 'modified', path: 'apps/dashboard/src/stores/useSettingsStore.ts', insertions: 14, deletions: 3 },
+      { t: 21, type: 'progress', message: 'All good', progress: 1 },
+    ],
+  },
+  {
+    id: 'tsk-layout',
+    sessionId: SESSION_IDS.dashboard,
+    title: 'Deterministic building placement along roads',
+    description: 'Roads follow the coast; buildings line the roads and face them.',
+    size: 'small',
+    status: 'completed',
+    startMin: 62,
+    durationMin: 25,
+    summary:
+      'Roads follow the coastline as arcs plus one or two spines to the beach. Buildings are placed along the roads at seeded intervals with slope and spacing checks; whatever does not fit scatters onto free land.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'apps/dashboard/src/lib/layout.ts', insertions: 310 },
+      { t: 4, type: 'tool', kind: 'read', label: 'apps/dashboard/src/lib/terrain.ts' },
+      { t: 8, type: 'file', kind: 'modified', path: 'apps/dashboard/src/lib/layout.ts', insertions: 85, deletions: 12 },
+      { t: 12, type: 'tool', kind: 'command', label: 'npx tsc --noEmit', exitCode: 0 },
+      { t: 16, type: 'progress', message: 'Buildings face the road and never overlap', progress: 0.6 },
+      { t: 20, type: 'file', kind: 'created', path: 'apps/dashboard/src/lib/layout.test.ts', insertions: 74 },
+      { t: 23, type: 'progress', message: 'Layout tests green', progress: 0.95 },
+    ],
+  },
+  {
+    id: 'tsk-shadow-acne',
+    sessionId: SESSION_IDS.dashboard,
+    title: 'Fix shadow acne on flat-shaded terrain',
+    description: 'Shadow maps show banding on steep terrain slopes.',
+    size: 'small',
+    status: 'failed',
+    startMin: 88,
+    durationMin: 18,
+    summary:
+      'Could not fix without a trade-off: raising normalBias removes the acne on slopes but detaches contact shadows from the buildings. Reverted; the fix needs a slope-aware bias or a second, tighter shadow camera.',
+    steps: [
+      { t: 1, type: 'file', kind: 'modified', path: 'apps/dashboard/src/scenes/Lighting.tsx', insertions: 6, deletions: 2 },
+      { t: 4, type: 'tool', kind: 'command', label: 'npm run build', exitCode: 0 },
+      { t: 8, type: 'progress', message: 'normalBias raised to 0.02', progress: 0.5 },
+      {
+        t: 12,
+        type: 'error',
+        message: 'Shadow acne persists on slopes above ~45°',
+        detail:
+          'normalBias 0.06 fixes the slopes but detaches contact shadows from buildings. Needs a bias that scales with slope or a second shadow camera.',
+      },
+      { t: 17, type: 'progress', message: 'Documented the trade-off; reverting for now', progress: 0.6 },
+    ],
+  },
+  {
+    id: 'tsk-water',
+    sessionId: SESSION_IDS.dashboard,
+    title: 'Water shader with low-poly waves',
+    description: 'Animated, faceted ocean that shows the sand shelf near the shore.',
+    size: 'small',
+    status: 'working',
+    startMin: 108,
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'apps/dashboard/src/scenes/Ocean.tsx', insertions: 140 },
+      { t: 5, type: 'tool', kind: 'command', label: 'npm run dev', detail: 'vite v8.4.0 — Local: http://localhost:5173/' },
+      { t: 9, type: 'progress', message: 'Flat-shaded waves via onBeforeCompile displacement', progress: 0.4 },
+      { t: 14, type: 'file', kind: 'modified', path: 'apps/dashboard/src/scenes/Ocean.tsx', insertions: 42, deletions: 10 },
+      { t: 19, type: 'progress', message: 'Shallow water shows the sand shelf through transparency', progress: 0.6 },
+      { t: 36, type: 'file', kind: 'modified', path: 'apps/dashboard/src/scenes/Ocean.tsx', insertions: 18, deletions: 4 },
+      { t: 40, type: 'progress', message: 'Wave amplitude now follows the theme', progress: 0.7 },
+    ],
+  },
+  {
+    id: 'tsk-inspector',
+    sessionId: SESSION_IDS.dashboard,
+    title: 'Building inspection panel',
+    description: 'Clicking a building opens a panel with what happened in that task.',
+    size: 'large',
+    status: 'working',
+    startMin: 125,
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'apps/dashboard/src/panels/BuildingPanel.tsx', insertions: 260 },
+      { t: 3, type: 'tool', kind: 'search', label: 'BuildingPanel status badge' },
+      { t: 8, type: 'file', kind: 'modified', path: 'apps/dashboard/src/panels/BuildingPanel.tsx', insertions: 58, deletions: 6 },
+      { t: 14, type: 'file', kind: 'created', path: 'apps/dashboard/src/components/ui/Badge.tsx', insertions: 48 },
+      { t: 20, type: 'progress', message: 'Sections: meta, files, tools, errors, timeline', progress: 0.45 },
+      { t: 30, type: 'file', kind: 'modified', path: 'apps/dashboard/src/stores/useDataStore.ts', insertions: 31, deletions: 4 },
+      { t: 38, type: 'progress', message: 'Panel closes without touching the camera', progress: 0.7 },
+      { t: 44, type: 'file', kind: 'modified', path: 'apps/dashboard/src/panels/BuildingPanel.tsx', insertions: 22, deletions: 3 },
+      { t: 50, type: 'tool', kind: 'test', label: 'npx vitest run src/panels', detail: '12 passed', exitCode: 0 },
+      { t: 56, type: 'progress', message: 'Polishing empty states', progress: 0.8 },
+      { t: 58, type: 'file', kind: 'modified', path: 'apps/dashboard/src/panels/BuildingPanel.tsx', insertions: 9, deletions: 2 },
+    ],
+  },
+  {
+    id: 'tsk-camera',
+    sessionId: SESSION_IDS.dashboard,
+    title: 'Camera focus transitions with GSAP',
+    description: 'Guided camera moves when an island or building is selected.',
+    size: 'small',
+    status: 'planned',
+    startMin: 150,
+  },
+  {
+    id: 'tsk-activity',
+    sessionId: SESSION_IDS.dashboard,
+    title: 'Activity feed with live events',
+    description: 'Chronological feed of session, task and file events.',
+    size: 'small',
+    status: 'planned',
+    startMin: 152,
+  },
+
+  // --------------------------------------------------------------------- mcp
+  {
+    id: 'tsk-event-log',
+    sessionId: SESSION_IDS.mcp,
+    title: 'Sequence-numbered event log',
+    description: 'Every session event gets a monotonic sequence number.',
+    size: 'small',
+    status: 'completed',
+    startMin: 2,
+    durationMin: 30,
+    summary:
+      'Events are appended to a monotonic, sequence-numbered log. Consumers detect gaps by comparing sequence numbers and can request a replay from any point.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'packages/mcp/src/events/types.ts', insertions: 96 },
+      { t: 6, type: 'file', kind: 'created', path: 'packages/mcp/src/events/log.ts', insertions: 210 },
+      { t: 14, type: 'tool', kind: 'test', label: 'npm test -w packages/mcp', detail: '18 passed', exitCode: 0 },
+      { t: 20, type: 'progress', message: 'Duplicate sequence numbers are rejected', progress: 0.7 },
+      { t: 26, type: 'file', kind: 'modified', path: 'packages/mcp/src/events/log.ts', insertions: 40, deletions: 8 },
+    ],
+  },
+  {
+    id: 'tsk-hooks',
+    sessionId: SESSION_IDS.mcp,
+    title: 'Claude Code hook integration',
+    description: 'Turn Claude Code hook payloads into Bomvo session events.',
+    size: 'large',
+    status: 'completed',
+    startMin: 12,
+    durationMin: 70,
+    summary:
+      'Hook payloads are parsed into typed events (tool use, file edits, prompts) and forwarded to the event log. Payloads the parser does not recognise are kept as raw JSON instead of being dropped.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'packages/mcp/src/hooks/parse.ts', insertions: 180 },
+      { t: 10, type: 'file', kind: 'created', path: 'packages/mcp/src/hooks/claude-code.ts', insertions: 260 },
+      { t: 18, type: 'file', kind: 'modified', path: 'packages/mcp/package.json', insertions: 12, deletions: 1 },
+      { t: 26, type: 'tool', kind: 'command', label: 'claude --print "hello" --debug', detail: 'hook payloads captured', exitCode: 0 },
+      { t: 34, type: 'progress', message: 'Unknown payload shapes are preserved as raw JSON', progress: 0.6 },
+      { t: 50, type: 'file', kind: 'modified', path: 'packages/mcp/src/hooks/parse.ts', insertions: 64, deletions: 20 },
+      { t: 58, type: 'file', kind: 'created', path: 'docs/hooks.md', insertions: 74 },
+      { t: 64, type: 'progress', message: 'Documented the hook wiring', progress: 0.95 },
+    ],
+  },
+  {
+    id: 'tsk-replay',
+    sessionId: SESSION_IDS.mcp,
+    title: 'Replay endpoint for missed events',
+    description: 'Return every event after a given sequence number.',
+    size: 'small',
+    status: 'completed',
+    startMin: 84,
+    durationMin: 26,
+    summary: 'GET-style replay returns events with a sequence number greater than the one supplied, oldest first, capped at 500 per response.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'packages/mcp/src/http/replay.ts', insertions: 140 },
+      { t: 8, type: 'file', kind: 'created', path: 'packages/mcp/src/http/replay.test.ts', insertions: 88 },
+      { t: 16, type: 'tool', kind: 'test', label: 'npm test -w packages/mcp', detail: '24 passed', exitCode: 0 },
+      { t: 22, type: 'progress', message: 'Responses are capped at 500 events', progress: 0.9 },
+    ],
+  },
+  {
+    id: 'tsk-heartbeat',
+    sessionId: SESSION_IDS.mcp,
+    title: 'WebSocket heartbeat & reconnection hints',
+    description: 'Detect dropped connections and tell clients how to recover.',
+    size: 'small',
+    status: 'completed',
+    startMin: 52,
+    durationMin: 22,
+    summary: 'The server sends a heartbeat and includes the last sequence number, so clients can reconnect and replay exactly what they missed.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'packages/mcp/src/ws/heartbeat.ts', insertions: 110 },
+      { t: 8, type: 'file', kind: 'modified', path: 'packages/mcp/src/ws/server.ts', insertions: 36, deletions: 5 },
+      { t: 14, type: 'tool', kind: 'command', label: 'npm run typecheck', exitCode: 0 },
+      { t: 19, type: 'progress', message: 'Heartbeat carries lastSeq', progress: 0.95 },
+    ],
+  },
+  {
+    id: 'tsk-mcp-docs',
+    sessionId: SESSION_IDS.mcp,
+    title: 'Document MCP setup',
+    description: 'README for installing and connecting the MCP server.',
+    size: 'small',
+    status: 'completed',
+    startMin: 108,
+    durationMin: 2,
+    summary: 'Package README covers installation, the hook wiring and the event vocabulary.',
+    steps: [
+      { t: 0.5, type: 'file', kind: 'created', path: 'packages/mcp/README.md', insertions: 132 },
+      { t: 1.5, type: 'file', kind: 'modified', path: 'README.md', insertions: 8 },
+    ],
+  },
+
+  // ---------------------------------------------------------------- webhooks
+  {
+    id: 'tsk-retry-table',
+    sessionId: SESSION_IDS.webhooks,
+    title: 'Add retry_attempts table',
+    description: 'Track every delivery attempt with its outcome.',
+    size: 'small',
+    status: 'completed',
+    startMin: 1,
+    durationMin: 14,
+    summary: 'New migration adds retry_attempts with an index on (webhook_id, created_at).',
+    steps: [
+      { t: 0.5, type: 'tool', kind: 'command', label: 'goose create retry_attempts', exitCode: 0 },
+      { t: 3, type: 'file', kind: 'created', path: 'migrations/00042_retry_attempts.sql', insertions: 34 },
+      { t: 7, type: 'file', kind: 'modified', path: 'internal/db/schema.go', insertions: 28, deletions: 2 },
+      { t: 11, type: 'tool', kind: 'test', label: 'go test ./internal/db/...', exitCode: 0 },
+      { t: 13, type: 'progress', message: 'Migration applies on a copy of staging', progress: 1 },
+    ],
+  },
+  {
+    id: 'tsk-backoff',
+    sessionId: SESSION_IDS.webhooks,
+    title: 'Exponential backoff scheduler',
+    description: 'Retry failed deliveries with jittered exponential backoff.',
+    size: 'large',
+    status: 'completed',
+    startMin: 12,
+    durationMin: 26,
+    summary: 'Deliveries retry at 5s, 30s, 2m, 10m and 1h with ±20% jitter, then stop. Scheduling state lives in retry_attempts so workers can be restarted freely.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'internal/webhooks/backoff.go', insertions: 190 },
+      { t: 9, type: 'file', kind: 'created', path: 'internal/webhooks/backoff_test.go', insertions: 140 },
+      { t: 15, type: 'tool', kind: 'test', label: 'go test ./internal/webhooks/...', detail: 'ok', exitCode: 0 },
+      { t: 19, type: 'progress', message: 'Jitter is seeded per delivery id', progress: 0.7 },
+      { t: 24, type: 'file', kind: 'modified', path: 'internal/webhooks/backoff.go', insertions: 22, deletions: 9 },
+    ],
+  },
+  {
+    id: 'tsk-migrate-live',
+    sessionId: SESSION_IDS.webhooks,
+    title: 'Migrate retry table without downtime',
+    description: 'Apply migration 00043 on a live database.',
+    size: 'small',
+    status: 'failed',
+    startMin: 38,
+    durationMin: 15,
+    summary:
+      'Blocked: the index build cannot run inside the goose transaction. The index step has to run with --no-transaction or as a separate migration.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'migrations/00043_retry_attempts_index.sql', insertions: 8 },
+      { t: 4, type: 'tool', kind: 'command', label: 'goose up', detail: 'sql: index build conflicts with concurrent writes', exitCode: 1 },
+      {
+        t: 6,
+        type: 'error',
+        message: 'Migration 00043 locked the webhooks table for 40s',
+        detail: 'CREATE INDEX CONCURRENTLY cannot run inside the goose transaction; needs --no-transaction or a separate step.',
+      },
+      { t: 12, type: 'progress', message: 'Documented: run the index step outside the transaction', progress: 0.7 },
+    ],
+  },
+  {
+    id: 'tsk-hmac',
+    sessionId: SESSION_IDS.webhooks,
+    title: 'Sign deliveries with HMAC',
+    description: 'Add an X-Lumen-Signature header with a rotating key.',
+    size: 'large',
+    status: 'working',
+    startMin: 38,
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'internal/webhooks/sign.go', insertions: 120 },
+      { t: 5, type: 'file', kind: 'created', path: 'internal/webhooks/sign_test.go', insertions: 96 },
+      { t: 9, type: 'tool', kind: 'test', label: 'go test ./internal/webhooks/...', exitCode: 0 },
+      { t: 11, type: 'progress', message: 'HMAC verified for 3 key versions', progress: 0.5 },
+      { t: 14, type: 'file', kind: 'modified', path: 'internal/webhooks/sign.go', insertions: 18, deletions: 4 },
+      { t: 16, type: 'progress', message: 'Rotating keys are read from KMS', progress: 0.65 },
+    ],
+  },
+  {
+    id: 'tsk-dlq',
+    sessionId: SESSION_IDS.webhooks,
+    title: 'Dead-letter queue consumer',
+    description: 'Park deliveries that exhausted their retries.',
+    size: 'small',
+    status: 'planned',
+    startMin: 50,
+  },
+  {
+    id: 'tsk-delivery-ui',
+    sessionId: SESSION_IDS.webhooks,
+    title: 'Dashboard for failed deliveries',
+    description: 'List and manually replay failed webhook deliveries.',
+    size: 'small',
+    status: 'planned',
+    startMin: 52,
+  },
+
+  // ------------------------------------------------------------------- flaky
+  {
+    id: 'tsk-isolate-schema',
+    sessionId: SESSION_IDS.flaky,
+    title: 'Isolate Postgres schema per test suite',
+    description: 'Suites must not share database state.',
+    size: 'large',
+    status: 'completed',
+    startMin: 3,
+    durationMin: 40,
+    summary: 'Each suite gets its own Postgres schema through testutil; the suite is stable across 20 consecutive full runs.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'internal/testutil/schema.go', insertions: 160 },
+      { t: 12, type: 'file', kind: 'modified', path: 'internal/testutil/db.go', insertions: 44, deletions: 10 },
+      { t: 24, type: 'tool', kind: 'test', label: 'go test ./... -count=20', detail: 'no failures', exitCode: 0 },
+      { t: 36, type: 'progress', message: 'Schemas are dropped in t.Cleanup', progress: 0.9 },
+    ],
+  },
+  {
+    id: 'tsk-clock',
+    sessionId: SESSION_IDS.flaky,
+    title: 'Inject clock into billing period tests',
+    description: 'Tests around midnight fail depending on when they run.',
+    size: 'small',
+    status: 'completed',
+    startMin: 46,
+    durationMin: 20,
+    summary: 'Billing period tests use an injected clock instead of time.Now().',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'internal/clock/clock.go', insertions: 40 },
+      { t: 6, type: 'file', kind: 'modified', path: 'internal/billing/period_test.go', insertions: 38, deletions: 12 },
+      { t: 13, type: 'tool', kind: 'test', label: 'go test ./internal/billing/... -count=50', exitCode: 0 },
+    ],
+  },
+  {
+    id: 'tsk-retry-conn',
+    sessionId: SESSION_IDS.flaky,
+    title: 'Retry only on connection errors',
+    description: 'The retry helper currently retries on every failure.',
+    size: 'small',
+    status: 'completed',
+    startMin: 68,
+    durationMin: 18,
+    summary: 'Retries are limited to connection errors; assertion failures surface immediately.',
+    steps: [
+      { t: 2, type: 'file', kind: 'modified', path: 'internal/testutil/retry.go', insertions: 26, deletions: 14 },
+      { t: 10, type: 'tool', kind: 'test', label: 'go test ./...', exitCode: 0 },
+      { t: 15, type: 'progress', message: 'No more masked assertion failures', progress: 1 },
+    ],
+  },
+  {
+    id: 'tsk-test-docs',
+    sessionId: SESSION_IDS.flaky,
+    title: 'Document test isolation',
+    description: 'Explain how to write an isolated integration test.',
+    size: 'small',
+    status: 'completed',
+    startMin: 88,
+    durationMin: 12,
+    summary: 'docs/testing.md explains schema isolation, the injected clock and the retry policy.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'docs/testing.md', insertions: 88 },
+      { t: 8, type: 'file', kind: 'modified', path: 'CONTRIBUTING.md', insertions: 6, deletions: 1 },
+    ],
+  },
+
+  // -------------------------------------------------------------------- sync
+  {
+    id: 'tsk-lwwmap',
+    sessionId: SESSION_IDS.sync,
+    title: 'LWW map CRDT for note bodies',
+    description: 'Last-writer-wins map that merges concurrent edits.',
+    size: 'large',
+    status: 'completed',
+    startMin: 2,
+    durationMin: 48,
+    summary: 'Note bodies are an LWW map keyed by field; merges are commutative and the op log replays into the same state.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'src/sync/crdt/lwwMap.ts', insertions: 240 },
+      { t: 12, type: 'file', kind: 'created', path: 'src/sync/crdt/lwwMap.test.ts', insertions: 170 },
+      { t: 22, type: 'tool', kind: 'test', label: 'npm test -- lwwMap', exitCode: 0 },
+      { t: 30, type: 'progress', message: 'Concurrent edits converge', progress: 0.7 },
+      { t: 40, type: 'file', kind: 'modified', path: 'src/sync/crdt/lwwMap.ts', insertions: 30, deletions: 12 },
+    ],
+  },
+  {
+    id: 'tsk-oplog',
+    sessionId: SESSION_IDS.sync,
+    title: 'Persist op log in SQLite',
+    description: 'Keep the operation log on disk between app runs.',
+    size: 'small',
+    status: 'completed',
+    startMin: 52,
+    durationMin: 30,
+    summary: 'Op log persists in SQLite with a cursor per device; startup replays pending ops.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'src/sync/storage/opLog.ts', insertions: 180 },
+      { t: 9, type: 'file', kind: 'modified', path: 'src/db/schema.ts', insertions: 22, deletions: 3 },
+      { t: 18, type: 'tool', kind: 'command', label: 'npm run typecheck', exitCode: 0 },
+      { t: 26, type: 'progress', message: 'Startup replays pending ops', progress: 0.95 },
+    ],
+  },
+  {
+    id: 'tsk-conflict-ui',
+    sessionId: SESSION_IDS.sync,
+    title: 'Conflict resolution UI',
+    description: 'Let the researcher pick between conflicting note versions.',
+    size: 'large',
+    status: 'working',
+    startMin: 75,
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'src/screens/ConflictScreen.tsx', insertions: 220 },
+      { t: 5, type: 'file', kind: 'modified', path: 'src/screens/ConflictScreen.tsx', insertions: 60, deletions: 15 },
+      { t: 9, type: 'progress', message: 'Side-by-side diff of note bodies', progress: 0.4 },
+      { t: 13, type: 'tool', kind: 'command', label: 'npm run lint', exitCode: 0 },
+      { t: 16, type: 'progress', message: 'Threeway merge for lists', progress: 0.55 },
+      { t: 17, type: 'file', kind: 'modified', path: 'src/screens/ConflictScreen.tsx', insertions: 48, deletions: 9 },
+    ],
+  },
+  {
+    id: 'tsk-sync-badge',
+    sessionId: SESSION_IDS.sync,
+    title: 'Sync status indicator',
+    description: 'Show pending/-synced/offline state in the header.',
+    size: 'small',
+    status: 'working',
+    startMin: 85,
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'src/components/SyncBadge.tsx', insertions: 60 },
+      { t: 5, type: 'progress', message: 'Wired to op log size', progress: 0.5 },
+      { t: 7, type: 'file', kind: 'modified', path: 'src/components/SyncBadge.tsx', insertions: 12, deletions: 2 },
+    ],
+  },
+  {
+    id: 'tsk-resume-sync',
+    sessionId: SESSION_IDS.sync,
+    title: 'Background sync on app resume',
+    description: 'Flush the op log when the app comes back to the foreground.',
+    size: 'small',
+    status: 'planned',
+    startMin: 90,
+  },
+  {
+    id: 'tsk-bundle',
+    sessionId: SESSION_IDS.sync,
+    title: 'Export/import sync bundle',
+    description: 'Move a sync bundle between devices over USB.',
+    size: 'small',
+    status: 'planned',
+    startMin: 91,
+  },
+
+  // --------------------------------------------------------------------- vpc
+  {
+    id: 'tsk-vpc-module',
+    sessionId: SESSION_IDS.vpc,
+    title: 'New VPC & subnets module',
+    description: 'Reusable module for the staging network.',
+    size: 'large',
+    status: 'completed',
+    startMin: 5,
+    durationMin: 90,
+    summary: 'Module creates the VPC, three public and three private subnets and the route tables.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'modules/vpc/main.tf', insertions: 140 },
+      { t: 20, type: 'file', kind: 'created', path: 'modules/vpc/variables.tf', insertions: 60 },
+      { t: 45, type: 'tool', kind: 'command', label: 'terraform plan -var env=staging', detail: 'Plan: 12 to add, 0 to change, 0 to destroy', exitCode: 0 },
+      { t: 70, type: 'tool', kind: 'command', label: 'terraform apply', detail: 'Apply complete! Resources: 12 added', exitCode: 0 },
+      { t: 86, type: 'progress', message: 'Outputs exported for the peering step', progress: 1 },
+    ],
+  },
+  {
+    id: 'tsk-peering',
+    sessionId: SESSION_IDS.vpc,
+    title: 'Peering with the legacy VPC',
+    description: 'Keep the old staging reachable during the migration.',
+    size: 'small',
+    status: 'completed',
+    startMin: 98,
+    durationMin: 40,
+    summary: 'VPC peering and both route tables applied; DNS resolution enabled on both sides.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'envs/staging/peering.tf', insertions: 52 },
+      { t: 15, type: 'tool', kind: 'command', label: 'terraform apply', exitCode: 0 },
+      { t: 35, type: 'progress', message: 'Legacy hosts resolve through the peering', progress: 1 },
+    ],
+  },
+  {
+    id: 'tsk-rds-move',
+    sessionId: SESSION_IDS.vpc,
+    title: 'Move RDS to private subnets',
+    description: 'Recreate the staging database inside the private subnets.',
+    size: 'large',
+    status: 'completed',
+    startMin: 140,
+    durationMin: 120,
+    summary: 'Snapshot taken, instance recreated in private subnets, application connection strings updated. Downtime: 9 minutes.',
+    steps: [
+      { t: 5, type: 'file', kind: 'modified', path: 'envs/staging/rds.tf', insertions: 38, deletions: 20 },
+      { t: 30, type: 'tool', kind: 'command', label: 'aws rds create-db-snapshot --db-instance-identifier lumen-staging', exitCode: 0 },
+      { t: 60, type: 'progress', message: 'Snapshot complete; recreating instance', progress: 0.5 },
+      { t: 95, type: 'tool', kind: 'command', label: 'terraform apply', detail: 'Apply complete! Resources: 3 added, 1 changed, 1 destroyed', exitCode: 0 },
+      { t: 115, type: 'progress', message: 'Connection strings updated', progress: 1 },
+    ],
+  },
+  {
+    id: 'tsk-nat',
+    sessionId: SESSION_IDS.vpc,
+    title: 'Move NAT gateway',
+    description: 'Replace the legacy NAT gateway with one in the new VPC.',
+    size: 'small',
+    status: 'failed',
+    startMin: 262,
+    durationMin: 35,
+    summary: 'Blocked on an AWS quota: the staging account has no free public IP addresses. A service quota increase has been requested.',
+    steps: [
+      { t: 3, type: 'file', kind: 'modified', path: 'envs/staging/nat.tf', insertions: 16, deletions: 8 },
+      { t: 9, type: 'tool', kind: 'command', label: 'terraform apply', detail: 'Error creating EIP: AddressLimitExceeded', exitCode: 1 },
+      {
+        t: 10,
+        type: 'error',
+        message: 'AddressLimitExceeded: the staging account has no free public IPs',
+        detail: 'Requires a service quota increase for EC2-VPC Elastic IPs (limit 5, 5 in use).',
+      },
+      { t: 25, type: 'progress', message: 'Quota increase requested; documented in the runbook', progress: 0.7 },
+    ],
+  },
+  {
+    id: 'tsk-runbook',
+    sessionId: SESSION_IDS.vpc,
+    title: 'Update staging runbook',
+    description: 'Reflect the new network layout in the runbook.',
+    size: 'small',
+    status: 'completed',
+    startMin: 300,
+    durationMin: 30,
+    summary: 'Runbook describes the new subnets, peering routes and the pending NAT move.',
+    steps: [
+      { t: 2, type: 'file', kind: 'modified', path: 'docs/runbooks/staging.md', insertions: 48, deletions: 6 },
+      { t: 20, type: 'tool', kind: 'command', label: 'terraform plan -detailed-exitcode', detail: 'exit 0 — no changes', exitCode: 0 },
+    ],
+  },
+
+  // ------------------------------------------------------------------- cache
+  {
+    id: 'tsk-program-cache',
+    sessionId: SESSION_IDS.cache,
+    title: 'Cache compiled programs by shader source hash',
+    description: 'Avoid recompiling GLSL programs when the source has not changed.',
+    size: 'large',
+    status: 'working',
+    startMin: 1,
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'src/gl/programCache.ts', insertions: 150 },
+      { t: 4, type: 'progress', message: 'Hashing preprocessed GLSL', progress: 0.3 },
+      { t: 8, type: 'file', kind: 'modified', path: 'src/gl/renderer.ts', insertions: 24, deletions: 6 },
+      { t: 13, type: 'progress', message: 'Cache hit skips compile: 2.1s → 40ms', progress: 0.55 },
+      { t: 15, type: 'tool', kind: 'command', label: 'npm run bench', detail: 'compile 2.1s (cold) / 40ms (warm)', exitCode: 0 },
+    ],
+  },
+  {
+    id: 'tsk-invalidate',
+    sessionId: SESSION_IDS.cache,
+    title: 'Invalidate on define changes',
+    description: 'Include preprocessor defines in the cache key.',
+    size: 'small',
+    status: 'planned',
+    startMin: 10,
+  },
+  {
+    id: 'tsk-warm',
+    sessionId: SESSION_IDS.cache,
+    title: 'Warm the cache on project open',
+    description: 'Compile the project shaders while the editor loads.',
+    size: 'small',
+    status: 'planned',
+    startMin: 12,
+  },
+
+  // ------------------------------------------------------------------ orbit
+  {
+    id: 'tsk-tokens-scaffold',
+    sessionId: SESSION_IDS.orbit,
+    title: 'Scaffold tokens package',
+    description: 'New package with colour, spacing and radius tokens.',
+    size: 'small',
+    status: 'working',
+    startMin: 0.5,
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'packages/tokens/README.md', insertions: 12 },
+      { t: 2, type: 'progress', message: 'Setting up package.json', progress: 0.1 },
+    ],
+  },
+  {
+    id: 'tsk-orbit-theme-provider',
+    sessionId: SESSION_IDS.orbit,
+    title: 'Theme provider with system preference',
+    description: 'React context that resolves light, dark and system themes and writes data-theme on <html>.',
+    size: 'large',
+    status: 'completed',
+    startMin: 2,
+    durationMin: 24,
+    summary:
+      'The provider resolves the user preference, listens to prefers-color-scheme when set to system, and persists the choice under a versioned key.',
+    steps: [
+      { t: 1, type: 'file', kind: 'created', path: 'packages/tokens/src/theme.tsx', insertions: 96 },
+      { t: 4, type: 'tool', kind: 'test', label: 'npx vitest run packages/tokens', detail: '7 passed', exitCode: 0 },
+      { t: 9, type: 'file', kind: 'modified', path: 'packages/tokens/src/theme.tsx', insertions: 18, deletions: 4 },
+      { t: 14, type: 'progress', message: 'Handling system preference changes', progress: 0.6 },
+      { t: 19, type: 'tool', kind: 'test', label: 'npx vitest run packages/tokens', detail: '11 passed', exitCode: 0 },
+    ],
+  },
+  {
+    id: 'tsk-orbit-tailwind-preset',
+    sessionId: SESSION_IDS.orbit,
+    title: 'Tailwind preset consuming the tokens',
+    description: 'Expose colour and spacing scales as a Tailwind preset.',
+    size: 'small',
+    status: 'planned',
+    startMin: 26,
+  },
+];
+
+export const TASK_TYPE_FOR_STATUS: Record<TaskStatus, ActivityType> = {
+  planned: 'task_planned',
+  working: 'task_started',
+  completed: 'task_completed',
+  failed: 'task_failed',
+};
