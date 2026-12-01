@@ -381,7 +381,7 @@ export function layoutIsland(
       if (vegGrid.crowded(x, z, minSpacing) || own.crowded(x, z, minSpacing)) continue;
       const item: ScatterItem = {
         x,
-        y: h,
+        y: terrain.heightAt(x, z),
         z,
         rotationY: rng.range(0, TAU),
         scale: rng.range(scaleRange[0], scaleRange[1]),

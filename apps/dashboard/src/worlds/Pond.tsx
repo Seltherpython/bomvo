@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import type { IslandTerrain } from '@/lib/terrain';
 import type { IslandLayout } from '@/lib/layout';
+import { box, mergeParts } from '@/lib/geo';
 
 /** Decorative pond, placed only where it does not cover paths or buildings. */
 export function Pond({ terrain, layout }: { terrain: IslandTerrain; layout: IslandLayout }) {
@@ -35,17 +36,29 @@ export function Pond({ terrain, layout }: { terrain: IslandTerrain; layout: Isla
         g.computeBoundingSphere();
         return g;
       };
+      // Short plank jetty sits within the reserved pond footprint.
+      const planks: THREE.BufferGeometry[] = [];
+      const boardX = x + radius * 0.52;
+      for (let n = -3; n <= 3; n++) {
+        const pz = z + n * radius * 0.15;
+        planks.push(box(radius * 0.35, 0.045, radius * 0.13, n % 2 ? '#9c7c57' : '#806344', {
+          position: [boardX, terrain.heightAt(boardX, pz) + 0.15, pz],
+        }));
+      }
+      const boardwalk = mergeParts(planks);
       return {
+        boardwalk,
         rim: conform(new THREE.CircleGeometry(radius, 24), 0.075),
         water: conform(new THREE.CircleGeometry(radius * 0.83, 24), 0.095),
       };
     }
     return null;
   }, [terrain, layout]);
-  useEffect(() => () => { result?.rim.dispose(); result?.water.dispose(); }, [result]);
+  useEffect(() => () => { result?.rim.dispose(); result?.water.dispose(); result?.boardwalk?.dispose(); }, [result]);
   if (!result) return null;
   return <group>
     <mesh geometry={result.rim}><meshStandardMaterial color="#394e34" roughness={1} /></mesh>
     <mesh geometry={result.water}><meshStandardMaterial color="#50664b" roughness={1} /></mesh>
+    {result.boardwalk && <mesh geometry={result.boardwalk}><meshStandardMaterial vertexColors roughness={1} /></mesh>}
   </group>;
 }

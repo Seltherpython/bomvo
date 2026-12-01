@@ -56,23 +56,16 @@ export class IslandTerrain {
     const dWobbled = d + coast * 0.17;
     const shape = 1 - smoothstep(0.6, 1.0, dWobbled);
 
-    // Rolling hills with a bit of high-frequency detail.
-    const hills = this.hillNoise.fbm(x * 0.16, z * 0.16, 4, 2.1, 0.5);
-    const detail = this.detailNoise.noise(x * 0.5, z * 0.5) * 0.08;
-    const ridge = 0.55 + 0.75 * (hills * 0.5 + 0.5);
-
-    let h = shape * (0.3 + 0.7 * shape) * ridge * heightScale + shape * detail * heightScale;
-
-    // Flatten the town core slightly so buildings sit comfortably.
-    const core = 1 - smoothstep(0.05, 0.6, d);
-    h *= 1 - 0.42 * core;
-
-    // Shelf that drops into the sea beyond the coastline.
+    // A mostly level tabletop with a short, steep stone rim.  Heights are
+    // still a continuous field, so every path and prop can sample the same
+    // surface and the edge remains seated on the globe.
+    const hills = this.hillNoise.fbm(x * 0.16, z * 0.16, 3, 2.1, 0.5);
+    const detail = this.detailNoise.noise(x * 0.5, z * 0.5);
+    const plateau = smoothstep(0.0, 0.55, shape);
+    let h = plateau * heightScale * (0.66 + hills * 0.055 + detail * 0.018);
     const shelf = (1 - shape) * (0.45 + 0.75 * smoothstep(1.0, 1.6, dWobbled));
     h -= shelf;
-
-    // A gentle swell so islands are not perfectly level at the beach.
-    h += Math.sin(Math.atan2(z, x) * 3 + this.phase) * 0.03 * shape;
+    h += Math.sin(Math.atan2(z, x) * 3 + this.phase) * 0.015 * shape;
 
     return h;
   }

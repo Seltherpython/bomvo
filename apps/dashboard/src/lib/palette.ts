@@ -34,12 +34,12 @@ export const BIOMES: readonly Biome[] = ['meadow', 'autumn', 'pine', 'tropical',
 function illustratedBiome(grassLow: string, grassHigh: string, canopies: string[], conifer: number): BiomePalette {
   return {
     deep: '#394E34', shallow: '#50664B', sand: '#B5A77A', grassLow, grassHigh,
-    rock: '#66513A', canopies, trunks: '#594B37',
+    rock: '#645C48', canopies, trunks: '#594B37',
     bushes: ['#526436', '#657443', '#737A45'], rocks: ['#51493B', '#645C48', '#746850'],
     flowers: ['#d9c79f', '#e7ad5e', '#b99a78'], road: '#B5A77A',
     treeMix: { conifer, broadleaf: 1 - conifer, palm: 0 },
     walls: ['#D9C79F', '#D7C5A1', '#e0cda7', '#cdbb97'],
-    roofs: ['#A34F31', '#97462E', '#B45B37'],
+    roofs: ['#A4603D', '#986045', '#BD7951'],
     offices: ['#D9C79F', '#D7C5A1', '#d0bc96'], glass: '#E7AD5E',
   };
 }

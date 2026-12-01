@@ -13,6 +13,7 @@ import { Vegetation } from './Vegetation';
 import { DockPier, IslandHalo, Lamps } from './Props';
 import { PlanetLabel } from './PlanetLabel';
 import { Pond } from './Pond';
+import { CoastalShelf } from './CoastalShelf';
 
 export interface PlanetProps {
   island: IslandModel;
@@ -119,6 +120,7 @@ export const Planet = memo(function Planet({
           onPointerOut={handleOut}
         />
         <mesh geometry={terrainGeometry} material={materials.terrain} castShadow receiveShadow />
+        <CoastalShelf terrain={terrain} />
         {roadGeometry && <mesh geometry={roadGeometry} material={materials.road} receiveShadow />}
         <Pond terrain={terrain} layout={layout} />
         {layout.dock && <DockPier dock={layout.dock} palette={palette} materials={materials} />}

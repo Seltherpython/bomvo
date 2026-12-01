@@ -46,6 +46,40 @@ export function InstancedScatter({ items, geometry, material, colors, yOffset = 
   return <primitive object={mesh} castShadow={castShadow} receiveShadow />;
 }
 
+/** One bounded draw call for selected long crease edges on trees and rocks. */
+function PencilContours({ groups, material }: { groups: ReadonlyArray<{ items: readonly ScatterItem[]; geometry: THREE.BufferGeometry }>; material: THREE.Material }) {
+  const geometry = useMemo(() => {
+    const positions: number[] = [];
+    const matrix = new THREE.Matrix4();
+    const point = new THREE.Vector3();
+    const rotation = new THREE.Quaternion();
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const { items, geometry: source } of groups) {
+      const edges = new THREE.EdgesGeometry(source, 40);
+      const p = edges.getAttribute('position');
+      for (const item of items) {
+        rotation.setFromAxisAngle(up, item.rotationY);
+        matrix.compose(new THREE.Vector3(item.x, item.y, item.z), rotation, new THREE.Vector3(item.scale, item.scale, item.scale));
+        for (let i = 0; i < p.count; i += 2) {
+          const dx = p.getX(i) - p.getX(i + 1), dy = p.getY(i) - p.getY(i + 1), dz = p.getZ(i) - p.getZ(i + 1);
+          if (dx * dx + dy * dy + dz * dz < 0.025) continue;
+          for (let j = 0; j < 2; j++) {
+            point.fromBufferAttribute(p, i + j).applyMatrix4(matrix);
+            positions.push(point.x, point.y, point.z);
+          }
+        }
+      }
+      edges.dispose();
+    }
+    const result = new THREE.BufferGeometry();
+    result.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    result.computeBoundingSphere();
+    return result;
+  }, [groups]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return <lineSegments geometry={geometry} material={material} raycast={() => {}} />;
+}
+
 interface VegetationProps {
   trees: readonly ScatterItem[];
   bushes: readonly ScatterItem[];
@@ -72,8 +106,15 @@ export function Vegetation({ trees, bushes, rocks, flowers, palette, materials }
     return { conifer, broadleaf, palm };
   }, [trees, palette]);
 
+  const inkGroups = useMemo(() => [
+    { items: partitioned.conifer, geometry: geos.coniferCanopy },
+    { items: partitioned.broadleaf, geometry: geos.broadleafCanopy },
+    { items: rocks, geometry: geos.rock },
+  ], [partitioned, rocks, geos]);
+
   return (
     <group>
+      <PencilContours groups={inkGroups} material={materials.buildingInk} />
       <InstancedScatter items={partitioned.conifer} geometry={geos.coniferTrunk} material={materials.trunk} />
       <InstancedScatter items={partitioned.conifer} geometry={geos.coniferCanopy} material={materials.canopy} colors={palette.canopies} />
       <InstancedScatter items={partitioned.broadleaf} geometry={geos.broadleafTrunk} material={materials.trunk} />

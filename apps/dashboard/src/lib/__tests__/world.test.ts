@@ -11,6 +11,7 @@ import { buildBuildingGeometry } from '@/buildings/buildingGeometry';
 import { BIOME_PALETTES } from '../palette';
 import { buildMockUniverse } from '@/data/mock/build';
 import { buildIslandCore, islandQuaternion } from '@/worlds/islandModel';
+import { buildCoastalShelf } from '@/worlds/CoastalShelf';
 
 const NOW = 1_700_000_000_000;
 
@@ -83,6 +84,29 @@ describe('island spec', () => {
 describe('terrain', () => {
   const spec = deriveIslandSpec({ session: session({ inventory: { files: 300, directories: 40 } }), tasks: tasks(8), fileChanges: changes(6, 1) });
   const terrain = new IslandTerrain(spec);
+
+  it('creates a deterministic, globe-conforming coastal shelf', () => {
+    const curved = new IslandTerrain(spec, 64);
+    const a = buildCoastalShelf(curved);
+    const b = buildCoastalShelf(curved);
+    const positions = a.getAttribute('position');
+    expect(positions.count).toBe(194);
+    expect(Array.from(positions.array)).toEqual(Array.from(b.getAttribute('position').array));
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i), z = positions.getZ(i);
+      expect(positions.getY(i)).toBeCloseTo(0.11 - sag(Math.hypot(x, z), 64), 4);
+    }
+    a.dispose(); b.dispose();
+  });
+
+  it('places scattered objects on the curved terrain surface', () => {
+    const curved = new IslandTerrain(spec, 64);
+    const layout = layoutIsland(curved, tasks(8));
+    for (const item of [...layout.trees, ...layout.bushes, ...layout.rocks, ...layout.flowers]) {
+      expect(item.y).toBeCloseTo(curved.heightAt(item.x, item.z), 6);
+    }
+    expect(layout.trees.length).toBeGreaterThan(0);
+  });
 
   it('is deterministic and continuous', () => {
     const h1 = terrain.heightAt(1.3, -2.1);

@@ -25,7 +25,7 @@ export function addIslandWash(vertexShader: string, fragmentShader: string) {
         float shadow = 1.0 - abs(normalize(vWashNormal).y);
         float crossHatch = smoothstep(0.94, 0.995, sin((p.x - p.z + p.y * 0.6) * 17.0));
         float paper = 0.965 + grain * 0.045 + wash * 0.018;
-        diffuseColor.rgb *= paper * (1.0 - hatch * (0.025 + shadow * 0.035) - crossHatch * shadow * 0.025);
+        diffuseColor.rgb *= paper * (1.0 - hatch * (0.075 + shadow * 0.10) - crossHatch * shadow * 0.08);
       `),
   };
 }
